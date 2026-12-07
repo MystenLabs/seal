@@ -29,6 +29,7 @@ use sui_rpc::proto::sui::rpc::v2::{
     Bcs, EventFilter, GetEpochRequest, GetObjectRequest, GetPackageRequest,
     ListPackageVersionsRequest, SimulateTransactionRequest, SimulateTransactionResponse,
     Transaction, UserSignature as RpcUserSignature, VerifySignatureRequest,
+    VerifySignatureResponse,
 };
 use sui_sdk_types::{Address, UserSignature};
 
@@ -325,7 +326,7 @@ impl SuiRpcClient {
         message: &[u8],
         signature: &UserSignature,
         address: Address,
-    ) -> RpcResult<()> {
+    ) -> RpcResult<VerifySignatureResponse> {
         let message_bcs = Bcs::serialize(&message)
             .map_err(|e| RpcError::new(&format!("Failed to serialize message: {e}")))?
             .with_name("PersonalMessage");
@@ -336,31 +337,18 @@ impl SuiRpcClient {
             .with_address(address.to_string())
             .with_check_address_aliases(true);
 
-        let response = self
-            .run_grpc_with_retries("verify_signature", move |mut grpc_client| {
-                let request = request.clone();
-                async move {
-                    grpc_client
-                        .signature_verification_client()
-                        .verify_signature(request)
-                        .await
-                        .map(|r| r.into_inner())
-                        .map_err(RpcError::from_grpc)
-                }
-            })
-            .await?;
-
-        if !response.address_aliases_checked() {
-            return Err(RpcError::new("Fullnode did not check address aliases"));
-        }
-        if response.is_valid() {
-            Ok(())
-        } else {
-            Err(RpcError::new(&format!(
-                "Invalid signature: {}",
-                response.reason()
-            )))
-        }
+        self.run_grpc_with_retries("verify_signature", move |mut grpc_client| {
+            let request = request.clone();
+            async move {
+                grpc_client
+                    .signature_verification_client()
+                    .verify_signature(request)
+                    .await
+                    .map(|r| r.into_inner())
+                    .map_err(RpcError::from_grpc)
+            }
+        })
+        .await
     }
 
     /// Fetches a Move object via gRPC and deserializes its contents as type T.

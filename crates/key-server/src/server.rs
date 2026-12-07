@@ -325,7 +325,8 @@ impl Server {
             msg, req_id
         );
 
-        self.sui_rpc_client
+        let response = self
+            .sui_rpc_client
             .verify_personal_message_signature(msg.as_bytes(), &cert.signature, cert.user)
             .await
             .tap_err(|e| {
@@ -334,7 +335,21 @@ impl Server {
                     e, req_id
                 );
             })
-            .map_err(|_| InternalError::InvalidSignature)?;
+            .map_err(|e| InternalError::Failure(format!("Failed to verify user signature: {e}")))?;
+        if response.address_aliases_checked != Some(true) {
+            return Err(InternalError::Failure(
+                "Fullnode did not check address aliases".to_string(),
+            ));
+        }
+        match response.is_valid {
+            Some(true) => {}
+            Some(false) => return Err(InternalError::InvalidSignature),
+            None => {
+                return Err(InternalError::Failure(
+                    "Fullnode omitted the signature verification verdict".to_string(),
+                ));
+            }
+        }
 
         // Check session signature
         let signed_msg = signed_request(ptb, enc_key, enc_verification_key);
