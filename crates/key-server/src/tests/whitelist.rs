@@ -1,7 +1,8 @@
 // Copyright (c), Mysten Labs, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-use super::externals::{get_key, get_key_as};
+use super::externals::{get_key, get_key_as, sign_personal_message};
+use crate::errors::InternalError;
 use crate::tests::{to_sdk_ptb, ExecutedTransactionTestExt, SealTestCluster};
 use serde_json::json;
 use std::path::PathBuf;
@@ -9,18 +10,26 @@ use sui_json::SuiJsonValue;
 use sui_sdk_types::{Address, ProgrammableTransaction};
 use sui_types::{
     base_types::{ObjectID, SuiAddress},
+    crypto::{SignatureScheme, SuiKeyPair},
     effects::TransactionEffectsAPI,
     programmable_transaction_builder::ProgrammableTransactionBuilder,
     transaction::{ObjectArg, SharedObjectMutability},
+    utils::{get_zklogin_user_address, sign_zklogin_personal_msg},
     Identifier, SUI_ADDRESS_ALIAS_STATE_OBJECT_ID, SUI_FRAMEWORK_PACKAGE_ID,
 };
-use test_cluster::TestCluster;
+use test_cluster::{TestCluster, TestClusterBuilder};
 use tracing_test::traced_test;
 
 #[traced_test]
 #[tokio::test]
 async fn test_whitelist() {
-    let mut tc = SealTestCluster::new(2, "seal").await;
+    let cluster = TestClusterBuilder::new()
+        .with_num_validators(1)
+        .with_epoch_duration_ms(30_000)
+        .with_default_jwks()
+        .build()
+        .await;
+    let mut tc = SealTestCluster::from_cluster(cluster, 2, "seal").await;
     let (staleness_package, _) = tc.publish("seal_staleness").await;
     let (seal_package, _) = tc.publish("seal").await;
     let (package_id, _) = tc
@@ -51,7 +60,14 @@ async fn test_whitelist() {
     let canonical = tc.test_cluster().get_address_0();
     let canonical_sdk = Address::new(canonical.to_inner());
     let alias = tc.users[0].address;
-    let revoked_alias = tc.users[1].address;
+    let mut key_bytes = [2; 33];
+    key_bytes[0] = SignatureScheme::MLDSA65.flag();
+    let mldsa_keypair = SuiKeyPair::from_bytes(&key_bytes).unwrap();
+    let mldsa_alias = SuiAddress::from(&mldsa_keypair.public());
+    let zklogin_alias = get_zklogin_user_address();
+    let ed25519_signer = |message| sign_personal_message(message, &tc.users[0].keypair);
+    let mldsa_signer = |message| sign_personal_message(message, &mldsa_keypair);
+    let zklogin_signer = |message| sign_zklogin_personal_msg(message).1;
     add_user_to_whitelist(tc.test_cluster(), package_id, whitelist, cap, canonical).await;
 
     // The alias cannot sign for the canonical address before aliasing is enabled.
@@ -60,6 +76,7 @@ async fn test_whitelist() {
         &package_id,
         ptb.clone(),
         &tc.users[0].keypair,
+        ed25519_signer,
         canonical_sdk,
     )
     .await
@@ -94,15 +111,20 @@ async fn test_whitelist() {
     replace_address_aliases(
         tc.test_cluster(),
         aliases,
-        vec![canonical, alias, revoked_alias],
+        vec![canonical, alias, mldsa_alias, zklogin_alias],
     )
     .await;
-    // Both configured aliases can now sign for the canonical address.
+    tc.test_cluster()
+        .wait_for_authenticator_state_update()
+        .await;
+
+    // Each configured alias can now sign for the canonical address.
     assert!(get_key_as(
         tc.server(),
         &package_id,
         ptb.clone(),
         &tc.users[0].keypair,
+        ed25519_signer,
         canonical_sdk,
     )
     .await
@@ -112,31 +134,58 @@ async fn test_whitelist() {
         &package_id,
         ptb.clone(),
         &tc.users[1].keypair,
+        mldsa_signer,
+        canonical_sdk,
+    )
+    .await
+    .is_ok());
+    assert!(get_key_as(
+        tc.server(),
+        &package_id,
+        ptb.clone(),
+        &tc.users[1].keypair,
+        zklogin_signer,
         canonical_sdk,
     )
     .await
     .is_ok());
 
     replace_address_aliases(tc.test_cluster(), aliases, vec![alias]).await;
-    // Replacing the set preserves the retained alias and immediately revokes the other.
+    // Replacing the set preserves the retained alias and revokes the other two.
     assert!(get_key_as(
         tc.server(),
         &package_id,
         ptb.clone(),
         &tc.users[0].keypair,
+        ed25519_signer,
         canonical_sdk,
     )
     .await
     .is_ok());
-    assert!(get_key_as(
-        tc.server(),
-        &package_id,
-        ptb,
-        &tc.users[1].keypair,
-        canonical_sdk,
-    )
-    .await
-    .is_err());
+    assert!(matches!(
+        get_key_as(
+            tc.server(),
+            &package_id,
+            ptb.clone(),
+            &tc.users[1].keypair,
+            mldsa_signer,
+            canonical_sdk,
+        )
+        .await,
+        Err(InternalError::InvalidSignature)
+    ));
+    assert!(matches!(
+        get_key_as(
+            tc.server(),
+            &package_id,
+            ptb,
+            &tc.users[1].keypair,
+            zklogin_signer,
+            canonical_sdk,
+        )
+        .await,
+        Err(InternalError::InvalidSignature)
+    ));
 }
 
 #[traced_test]

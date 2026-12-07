@@ -52,13 +52,12 @@ use std::env;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, RwLock};
-use sui_crypto::{UserSignatureVerifier, Verifier};
 use sui_rpc::client::EventStreamStart;
 use sui_rpc::proto::sui::rpc::v2::execution_error::ExecutionErrorKind;
 use sui_rpc::proto::sui::rpc::v2::{filter, Event, EventFilter};
 use sui_sdk_types::{
-    Address, GasPayment, MultisigMemberPublicKey, PersonalMessage, ProgrammableTransaction,
-    SimpleSignature, Transaction, TransactionExpiration, TransactionKind, UserSignature,
+    Address, GasPayment, ProgrammableTransaction, Transaction, TransactionExpiration,
+    TransactionKind,
 };
 use tap::tap::TapFallible;
 use tap::Tap;
@@ -128,58 +127,6 @@ async fn fetch_and_validate_committee_partial_pk(
         );
     }
     Ok(())
-}
-
-/// Returns true if the signature is, or is a multisig containing, a zkLogin
-/// signature, which requires onchain state (epoch, JWKs) to verify.
-fn may_contain_zklogin(signature: &UserSignature) -> bool {
-    match signature {
-        UserSignature::ZkLogin(_) => true,
-        UserSignature::Multisig(multisig) => multisig
-            .committee()
-            .members()
-            .iter()
-            .any(|member| matches!(member.public_key(), MultisigMemberPublicKey::ZkLogin(_))),
-        _ => false,
-    }
-}
-
-/// Returns the first address derived from the signature that belongs to the authorized alias set.
-/// A zkLogin signature may produce both a padded and a legacy unpadded address.
-fn authorized_signer(signature: &UserSignature, aliases: &[Address]) -> Result<Address, String> {
-    let addresses = match signature {
-        UserSignature::Simple(simple) => match simple {
-            SimpleSignature::Ed25519 { public_key, .. } => vec![public_key.derive_address()],
-            SimpleSignature::Secp256k1 { public_key, .. } => vec![public_key.derive_address()],
-            SimpleSignature::Secp256r1 { public_key, .. } => vec![public_key.derive_address()],
-            _ => return Err("unknown signature scheme".to_string()),
-        },
-        UserSignature::Multisig(multisig) => vec![multisig.committee().derive_address()],
-        UserSignature::ZkLogin(zklogin) => {
-            let public_identifier = zklogin.inputs.public_identifier();
-            vec![
-                public_identifier.derive_address_padded(),
-                public_identifier.derive_address_unpadded(),
-            ]
-        }
-        UserSignature::Passkey(passkey) => vec![passkey.public_key().derive_address()],
-        _ => return Err("unsupported signature scheme".to_string()),
-    };
-
-    addresses
-        .into_iter()
-        .find(|address| aliases.contains(address))
-        .ok_or_else(|| "signature is not from an authorized alias".to_string())
-}
-
-/// Locally verifies a non-zkLogin personal message signature.
-fn verify_personal_message_signature_locally(
-    signature: &UserSignature,
-    message: &[u8],
-) -> Result<(), String> {
-    UserSignatureVerifier::new()
-        .verify(&PersonalMessage(message.into()).signing_digest(), signature)
-        .map_err(|e| e.to_string())
 }
 
 /// Builds a gRPC event filter matching CommitteeRotationInitiated events from the
@@ -378,35 +325,9 @@ impl Server {
             msg, req_id
         );
 
-        let aliases = self
-            .sui_rpc_client
-            .get_address_aliases(cert.user)
+        self.sui_rpc_client
+            .verify_personal_message_signature(msg.as_bytes(), &cert.signature, cert.user)
             .await
-            .map_err(|e| InternalError::Failure(format!("Failed to fetch address aliases: {e}")))?;
-        let signer = authorized_signer(&cert.signature, &aliases).map_err(|e| {
-            debug!(
-                "Failed to authorize signature for {}: {} (req_id: {:?})",
-                cert.user, e, req_id
-            );
-            InternalError::InvalidSignature
-        })?;
-
-        // Signatures that are or contain a zkLogin signature need onchain state
-        // (epoch, JWKs) so they are verified via the fullnode; all other schemes
-        // are verified locally.
-        let verification_result = if may_contain_zklogin(&cert.signature) {
-            self.sui_rpc_client
-                .verify_personal_message_signature(
-                    msg.as_bytes(),
-                    &cert.signature.to_bytes(),
-                    signer.to_string(),
-                )
-                .await
-                .map_err(|e| e.to_string())
-        } else {
-            verify_personal_message_signature_locally(&cert.signature, msg.as_bytes())
-        };
-        verification_result
             .tap_err(|e| {
                 debug!(
                     "Signature verification failed: {:?} (req_id: {:?})",
@@ -881,7 +802,10 @@ impl Server {
                 loop {
                     match stream.next().await {
                         Some(Ok(frame)) => {
-                            next_stream_start = EventStreamStart::Resume(frame.cursor.clone());
+                            next_stream_start = EventStreamStart::ResumeAt {
+                                cursor: frame.cursor.clone(),
+                                position: frame.position,
+                            };
                             if let Some(event) = &frame.event {
                                 handle_rotation_event(event, &committee_id, &metrics);
                                 // The rotation changes the committee id (and possibly
@@ -1442,11 +1366,6 @@ pub(crate) async fn app() -> Result<(JoinHandle<Result<()>>, Router)> {
 #[cfg(test)]
 mod sdk_validation_tests {
     use super::*;
-    use fastcrypto::ed25519::Ed25519KeyPair;
-    use shared_crypto::intent::{Intent, IntentMessage};
-    use sui_types::base_types::SuiAddress;
-    use sui_types::crypto::{get_key_pair, Signature};
-    use sui_types::signature::GenericSignature;
 
     #[test]
     fn key_server_validates_sdk_versions_by_type() {
@@ -1486,51 +1405,5 @@ mod sdk_validation_tests {
             validate("not-semver", ClientSdkType::Other),
             Err(InvalidSDKVersion)
         );
-    }
-
-    #[test]
-    fn signature_must_be_from_an_authorized_alias() {
-        let message = IntentMessage::new(
-            Intent::personal_message(),
-            shared_crypto::intent::PersonalMessage {
-                message: b"hello".to_vec(),
-            },
-        );
-        let (signer, keypair): (SuiAddress, Ed25519KeyPair) = get_key_pair();
-        let (canonical, _): (SuiAddress, Ed25519KeyPair) = get_key_pair();
-        let (unrelated, _): (SuiAddress, Ed25519KeyPair) = get_key_pair();
-        let signature = GenericSignature::Signature(Signature::new_secure(&message, &keypair));
-        let signature = UserSignature::from_bytes(signature.as_ref()).unwrap();
-
-        assert_eq!(
-            authorized_signer(
-                &signature,
-                &[
-                    Address::new(canonical.to_inner()),
-                    Address::new(signer.to_inner())
-                ]
-            ),
-            Ok(Address::new(signer.to_inner()))
-        );
-        assert!(authorized_signer(&signature, &[Address::new(unrelated.to_inner())]).is_err());
-
-        let (_, zklogin_signature) =
-            sui_types::utils::sign_zklogin_personal_msg(shared_crypto::intent::PersonalMessage {
-                message: b"hello".to_vec(),
-            });
-        let zklogin_signature = UserSignature::from_bytes(zklogin_signature.as_ref()).unwrap();
-        let UserSignature::ZkLogin(zklogin) = &zklogin_signature else {
-            panic!("expected zkLogin signature");
-        };
-        let public_identifier = zklogin.inputs.public_identifier();
-        for address in [
-            public_identifier.derive_address_padded(),
-            public_identifier.derive_address_unpadded(),
-        ] {
-            assert_eq!(
-                authorized_signer(&zklogin_signature, &[address]),
-                Ok(address)
-            );
-        }
     }
 }

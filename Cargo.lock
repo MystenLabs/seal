@@ -1954,7 +1954,7 @@ dependencies = [
  "rand 0.8.6",
  "serde",
  "serde_with",
- "sui-sdk-types 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "sui-sdk-types 0.5.0",
  "sui-types",
  "typenum",
 ]
@@ -4274,7 +4274,6 @@ dependencies = [
  "crypto",
  "duration-str",
  "fastcrypto",
- "fastcrypto-threshold",
  "futures",
  "git-version",
  "hex",
@@ -4300,14 +4299,12 @@ dependencies = [
  "serde_yaml 0.9.34+deprecated",
  "shared-crypto",
  "snap",
- "sui-crypto 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "sui-json",
  "sui-move-build",
  "sui-package-alt",
- "sui-rpc 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "sui-rpc 0.5.0",
  "sui-rpc-api",
- "sui-sdk",
- "sui-sdk-types 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "sui-sdk-types 0.5.0",
  "sui-types",
  "tap",
  "temp-env",
@@ -8064,7 +8061,7 @@ dependencies = [
  "seal-sdk",
  "serde",
  "serde_json",
- "sui-sdk-types 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "sui-sdk-types 0.5.0",
  "tokio",
 ]
 
@@ -8078,8 +8075,8 @@ dependencies = [
  "fastcrypto-threshold",
  "prost-types 0.14.6",
  "serde",
- "sui-rpc 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
- "sui-sdk-types 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "sui-rpc 0.5.0",
+ "sui-sdk-types 0.5.0",
  "tokio",
  "tonic 0.14.9",
 ]
@@ -8105,10 +8102,10 @@ dependencies = [
  "sui-keys",
  "sui-move-build",
  "sui-package-alt",
- "sui-rpc 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "sui-rpc 0.5.0",
  "sui-rpc-api",
  "sui-sdk",
- "sui-sdk-types 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "sui-sdk-types 0.5.0",
  "sui-types",
  "tokio",
 ]
@@ -8154,7 +8151,7 @@ dependencies = [
  "rand 0.8.6",
  "serde",
  "serde_json",
- "sui-sdk-types 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "sui-sdk-types 0.5.0",
  "sui-types",
  "tracing",
 ]
@@ -9230,7 +9227,7 @@ dependencies = [
  "sui-network",
  "sui-package-resolver",
  "sui-protocol-config",
- "sui-rpc 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-rpc 0.4.0",
  "sui-rpc-store",
  "sui-simulator",
  "sui-storage",
@@ -9250,22 +9247,6 @@ dependencies = [
  "twox-hash",
  "typed-store",
  "zstd 0.13.4",
-]
-
-[[package]]
-name = "sui-crypto"
-version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c71cc9ba615bd3960106553d1c6affda579a8587ae0b36ffa199ce94f607fc9"
-dependencies = [
- "base64ct",
- "ed25519-dalek",
- "k256 0.13.4",
- "p256",
- "rand_core 0.6.4",
- "sha2 0.10.9",
- "signature 2.2.0",
- "sui-sdk-types 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
 ]
 
 [[package]]
@@ -9292,7 +9273,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "signature 2.2.0",
- "sui-sdk-types 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-sdk-types 0.4.0",
 ]
 
 [[package]]
@@ -9519,7 +9500,7 @@ dependencies = [
  "sui-http",
  "sui-indexer-alt-framework-store-traits",
  "sui-indexer-alt-metrics",
- "sui-rpc 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-rpc 0.4.0",
  "sui-types",
  "tempfile",
  "thiserror 1.0.69",
@@ -9881,7 +9862,7 @@ dependencies = [
  "sui-http",
  "sui-macros",
  "sui-protocol-config",
- "sui-rpc 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-rpc 0.4.0",
  "sui-simulator",
  "sui-storage",
  "sui-swarm-config",
@@ -10053,31 +10034,6 @@ dependencies = [
 [[package]]
 name = "sui-rpc"
 version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eed3e2bef1c8236610fb0f32489d689c2c8ba7087917d5f2b8b842cb2a4b73ce"
-dependencies = [
- "base64 0.22.1",
- "bcs 0.1.6",
- "bytes",
- "futures",
- "http",
- "http-body",
- "hyper",
- "prost 0.14.6",
- "prost-types 0.14.6",
- "serde",
- "serde_json",
- "sui-sdk-types 0.4.0 (registry+https://github.com/rust-lang/crates.io-index)",
- "tap",
- "tokio",
- "tonic 0.14.9",
- "tonic-prost",
- "tower 0.5.3",
-]
-
-[[package]]
-name = "sui-rpc"
-version = "0.4.0"
 source = "git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545#8c356d65b1c324590a3fd25990c382af308ea545"
 dependencies = [
  "base64 0.22.1",
@@ -10093,8 +10049,35 @@ dependencies = [
  "prost-types 0.14.6",
  "serde",
  "serde_json",
- "sui-crypto 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
- "sui-sdk-types 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-crypto",
+ "sui-sdk-types 0.4.0",
+ "tap",
+ "tokio",
+ "tonic 0.14.9",
+ "tonic-prost",
+ "tower 0.5.3",
+]
+
+[[package]]
+name = "sui-rpc"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "65e81c77d9de20ca3956bfd1b0fb59c9008009f66ae433ce1eda99aabac601ac"
+dependencies = [
+ "base64 0.22.1",
+ "bcs 0.1.6",
+ "bytes",
+ "futures",
+ "h2",
+ "http",
+ "http-body",
+ "http-body-util",
+ "hyper",
+ "prost 0.14.6",
+ "prost-types 0.14.6",
+ "serde",
+ "serde_json",
+ "sui-sdk-types 0.5.0",
  "tap",
  "tokio",
  "tonic 0.14.9",
@@ -10129,7 +10112,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sui-config",
- "sui-crypto 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-crypto",
  "sui-display",
  "sui-http",
  "sui-inverted-index",
@@ -10137,8 +10120,8 @@ dependencies = [
  "sui-name-service",
  "sui-package-resolver",
  "sui-protocol-config",
- "sui-rpc 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
- "sui-sdk-types 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-rpc 0.4.0",
+ "sui-sdk-types 0.4.0",
  "sui-transaction-builder",
  "sui-transaction-checks",
  "sui-types",
@@ -10193,11 +10176,11 @@ dependencies = [
  "serde_with",
  "shared-crypto",
  "sui-config",
- "sui-crypto 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-crypto",
  "sui-keys",
- "sui-rpc 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-rpc 0.4.0",
  "sui-rpc-api",
- "sui-sdk-types 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-sdk-types 0.4.0",
  "sui-types",
  "thiserror 1.0.69",
  "tracing",
@@ -10219,8 +10202,7 @@ dependencies = [
 [[package]]
 name = "sui-sdk-types"
 version = "0.4.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24c4cf4b8ba51ccb8c8f77405e6b50025ccfe174e06e09b0a542ccbc3f224af5"
+source = "git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545#8c356d65b1c324590a3fd25990c382af308ea545"
 dependencies = [
  "base64ct",
  "bcs 0.1.6",
@@ -10240,8 +10222,9 @@ dependencies = [
 
 [[package]]
 name = "sui-sdk-types"
-version = "0.4.0"
-source = "git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545#8c356d65b1c324590a3fd25990c382af308ea545"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "62f4e999a04f5b34d13951a93287bddd61396a1a8c149fb126ab591a05504007"
 dependencies = [
  "base64ct",
  "bcs 0.1.6",
@@ -10345,7 +10328,7 @@ dependencies = [
  "serde_json",
  "sui-config",
  "sui-protocol-config",
- "sui-rpc 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-rpc 0.4.0",
  "sui-types",
  "tempfile",
  "tokio",
@@ -10553,8 +10536,8 @@ dependencies = [
  "sui-enum-compat-util",
  "sui-macros",
  "sui-protocol-config",
- "sui-rpc 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
- "sui-sdk-types 0.4.0 (git+https://github.com/MystenLabs/sui-rust-sdk.git?rev=8c356d65b1c324590a3fd25990c382af308ea545)",
+ "sui-rpc 0.4.0",
+ "sui-sdk-types 0.4.0",
  "tap",
  "thiserror 1.0.69",
  "tonic 0.14.9",

@@ -44,7 +44,6 @@ mysten-service = { git = "https://github.com/mystenlabs/sui", rev = "0b4dc93fb40
 sui_sdk = { git = "https://github.com/mystenlabs/sui", rev = "0b4dc93fb40ab66c2a2d7328ba509c07929d1d28", package = "sui-sdk"}
 sui-json = { git = "https://github.com/mystenlabs/sui", rev = "0b4dc93fb40ab66c2a2d7328ba509c07929d1d28", package = "sui-json" }
 shared_crypto = { git = "https://github.com/MystenLabs/sui", rev = "0b4dc93fb40ab66c2a2d7328ba509c07929d1d28", package = "shared-crypto" }
-move-core-types = { git = "https://github.com/MystenLabs/sui.git", rev = "0b4dc93fb40ab66c2a2d7328ba509c07929d1d28" }
 prometheus_closure_metric = { git = "https://github.com/MystenLabs/sui", rev = "0b4dc93fb40ab66c2a2d7328ba509c07929d1d28", package = "prometheus-closure-metric" }
 sui-move-build = { git = "https://github.com/mystenlabs/sui", rev = "0b4dc93fb40ab66c2a2d7328ba509c07929d1d28", package = "sui-move-build" }
 test-cluster = { git = "https://github.com/mystenlabs/sui", rev = "0b4dc93fb40ab66c2a2d7328ba509c07929d1d28", package = "test-cluster" }
@@ -54,9 +53,8 @@ sui-package-alt = { git = "https://github.com/mystenlabs/sui", rev = "0b4dc93fb4
 sui-rpc-api = { git = "https://github.com/mystenlabs/sui", rev = "0b4dc93fb40ab66c2a2d7328ba509c07929d1d28", package = "sui-rpc-api" }
 sui_keys = { git = "https://github.com/mystenlabs/sui", rev = "0b4dc93fb40ab66c2a2d7328ba509c07929d1d28", package = "sui-keys" }
 
-sui-sdk-types = { version = "0.4.0", features = ["serde"] }
-sui-rpc = "0.4.0"
-sui-crypto = { version = "0.4.0", features = ["ed25519", "secp256k1", "secp256r1", "passkey"] }
+sui-sdk-types = { version = "0.5.0", features = ["serde"] }
+sui-rpc = "0.5.0"
 
 [profile.release]
 panic = 'abort'

@@ -15,8 +15,7 @@ use seal_committee::grpc_helper::{
     fetch_upgrade_proposal as grpc_fetch_upgrade_proposal,
 };
 use seal_committee::move_types::{
-    KeyServerV2, PartialKeyServer, PartialKeyServerInfo, SealCommittee, ServerType, UidStruct,
-    UpgradeProposal, VecSet,
+    KeyServerV2, PartialKeyServer, PartialKeyServerInfo, SealCommittee, ServerType, UpgradeProposal,
 };
 pub use seal_committee::{RpcError, RpcResult};
 use serde::{Deserialize, Serialize};
@@ -29,19 +28,9 @@ use sui_rpc::proto::sui::rpc::v2::transaction_kind::Data as TransactionKindData;
 use sui_rpc::proto::sui::rpc::v2::{
     Bcs, EventFilter, GetEpochRequest, GetObjectRequest, GetPackageRequest,
     ListPackageVersionsRequest, SimulateTransactionRequest, SimulateTransactionResponse,
-    Transaction, UserSignature, VerifySignatureRequest,
+    Transaction, UserSignature as RpcUserSignature, VerifySignatureRequest,
 };
-use sui_sdk_types::{Address, StructTag, TypeTag};
-
-/// Object id of the onchain address alias state object.
-const SUI_ADDRESS_ALIAS_STATE_OBJECT_ID: Address = Address::from_static("0xa");
-
-#[derive(Deserialize)]
-struct AddressAliases {
-    #[allow(dead_code)]
-    id: UidStruct,
-    aliases: VecSet<Address>,
-}
+use sui_sdk_types::{Address, UserSignature};
 
 /// Configuration for the retry logic.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -330,12 +319,12 @@ impl SuiRpcClient {
     }
 
     /// Verifies a personal message signature via the fullnode's gRPC
-    /// `SignatureVerificationService`.
+    /// `SignatureVerificationService`, including authorization by the account's current aliases.
     pub async fn verify_personal_message_signature(
         &self,
         message: &[u8],
-        signature: &[u8],
-        address: String,
+        signature: &UserSignature,
+        address: Address,
     ) -> RpcResult<()> {
         let message_bcs = Bcs::serialize(&message)
             .map_err(|e| RpcError::new(&format!("Failed to serialize message: {e}")))?
@@ -343,8 +332,9 @@ impl SuiRpcClient {
 
         let request = VerifySignatureRequest::default()
             .with_message(message_bcs)
-            .with_signature(UserSignature::default().with_bcs(signature.to_vec()))
-            .with_address(address);
+            .with_signature(RpcUserSignature::default().with_bcs(signature.to_bytes()))
+            .with_address(address.to_string())
+            .with_check_address_aliases(true);
 
         let response = self
             .run_grpc_with_retries("verify_signature", move |mut grpc_client| {
@@ -360,6 +350,9 @@ impl SuiRpcClient {
             })
             .await?;
 
+        if !response.address_aliases_checked() {
+            return Err(RpcError::new("Fullnode did not check address aliases"));
+        }
         if response.is_valid() {
             Ok(())
         } else {
@@ -379,26 +372,6 @@ impl SuiRpcClient {
             grpc_fetch_object::<T>(&mut grpc, &object_id).await
         })
         .await
-    }
-
-    /// Fetches all addresses authorized as aliases for an address if alias enabled.
-    /// If aliasing is not enabled, returns only the address itself.
-    pub async fn get_address_aliases(&self, address: Address) -> RpcResult<Vec<Address>> {
-        let alias_key_type = TypeTag::Struct(Box::new(StructTag::new(
-            Address::TWO,
-            "address_alias".parse().expect("valid identifier"),
-            "AliasKey".parse().expect("valid identifier"),
-            vec![],
-        )));
-        let key_bytes = bcs::to_bytes(&address).expect("BCS serialization should not fail");
-        let address_aliases_id =
-            SUI_ADDRESS_ALIAS_STATE_OBJECT_ID.derive_object_id(&alias_key_type, &key_bytes);
-
-        match self.get_object::<AddressAliases>(address_aliases_id).await {
-            Ok(address_aliases) => Ok(address_aliases.aliases.contents),
-            Err(error) if error.code == Some(tonic::Code::NotFound) => Ok(vec![address]),
-            Err(error) => Err(error),
-        }
     }
 
     /// Returns true if an object exists.
