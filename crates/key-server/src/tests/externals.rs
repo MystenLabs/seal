@@ -36,25 +36,33 @@ pub(super) fn sign(
         eg_pk,
         eg_vk,
         kp,
+        |message| sign_personal_message(message, kp),
         Address::new(SuiAddress::from(kp.public()).to_inner()),
         creation_time,
         ttl_min,
     )
 }
 
+pub(super) fn sign_personal_message(
+    message: PersonalMessage,
+    signer: &dyn Signer<Signature>,
+) -> GenericSignature {
+    let intent = IntentMessage::new(Intent::personal_message(), message);
+    GenericSignature::Signature(Signature::new_secure(&intent, signer))
+}
+
 #[allow(clippy::too_many_arguments)]
-pub(super) fn sign_as(
+fn sign_as(
     pkg_id: &ObjectID,
     ptb: &ProgrammableTransaction,
     eg_pk: &ElGamalPublicKey,
     eg_vk: &ElgamalVerificationKey,
     kp: &Ed25519KeyPair,
+    certificate_signer: impl FnOnce(PersonalMessage) -> GenericSignature,
     user: Address,
     creation_time: u64,
     ttl_min: u16,
 ) -> (Certificate, Ed25519Signature) {
-    // We use the same eddsa keypair for both the certificate and the request signature
-
     // create the cert
     let msg_to_sign = signed_message(
         pkg_id.to_hex_uncompressed(),
@@ -65,8 +73,7 @@ pub(super) fn sign_as(
     let personal_msg = PersonalMessage {
         message: msg_to_sign.as_bytes().to_vec(),
     };
-    let msg_with_intent = IntentMessage::new(Intent::personal_message(), personal_msg.clone());
-    let cert_sig = GenericSignature::Signature(Signature::new_secure(&msg_with_intent, kp));
+    let cert_sig = certificate_signer(personal_msg);
     let cert = Certificate {
         user,
         session_vk: kp.public().clone(),
@@ -86,10 +93,21 @@ pub(crate) async fn get_key_as(
     pkg_id: &ObjectID,
     ptb: ProgrammableTransaction,
     kp: &Ed25519KeyPair,
+    certificate_signer: impl FnOnce(PersonalMessage) -> GenericSignature,
     user: Address,
 ) -> Result<G1Element, InternalError> {
     let (sk, pk, vk) = elgamal::genkey(&mut thread_rng());
-    let (cert, req_sig) = sign_as(pkg_id, &ptb, &pk, &vk, kp, user, current_epoch_time(), 1);
+    let (cert, req_sig) = sign_as(
+        pkg_id,
+        &ptb,
+        &pk,
+        &vk,
+        kp,
+        certificate_signer,
+        user,
+        current_epoch_time(),
+        1,
+    );
     server
         .check_request(
             &ValidPtb::try_from(ptb).unwrap(),

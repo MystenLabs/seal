@@ -47,18 +47,14 @@ tap = "1.0.1"
 duration-str = "0.17.0"
 moka = { version = "0.12.15", features = ["sync"] }
 hostname = "0.4"
-hyper-util = "0.1.10"
-http-body-util = "0.1.2"
 
 sui-sdk-types.workspace = true
 sui-rpc.workspace = true
-sui-crypto.workspace = true
 mvr_types = { git = "https://github.com/MystenLabs/mvr", rev = "b4771074967c733edd3a8e09611a40e1c181d84a", package = "mvr-types" }
 
 [dev-dependencies]
 tracing-test = "0.2.5"
 sui_types.workspace = true
-sui_sdk.workspace = true
 sui-json.workspace = true
 shared_crypto.workspace = true
 sui-rpc-api.workspace = true
@@ -67,6 +63,7 @@ sui-move-build = { workspace = true }
 move-package = { workspace = true }
 sui-package-alt = { workspace = true }
 temp-env = { version = "0.3", features = ["async_closure"] }
-fastcrypto-threshold = { workspace = true }
+hyper-util = "0.1.10"
+http-body-util = "0.1.2"
 wiremock = "0.6"
 tokio-stream = "0.1"

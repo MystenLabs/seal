@@ -158,6 +158,10 @@ impl SealTestCluster {
             .with_num_validators(1)
             .build()
             .await;
+        Self::from_cluster(cluster, users, module).await
+    }
+
+    async fn from_cluster(cluster: TestCluster, users: usize, module: &str) -> Self {
         let grpc_client = build_grpc_client(cluster.rpc_url(), Duration::from_secs(30))
             .expect("Failed to create SuiGrpcClient");
         let registry = Self::publish_internal(&cluster, module, vec![]).await;

@@ -186,6 +186,103 @@ async fn test_tle_certificate() {
         .await;
     assert_eq!(result.err(), Some(InternalError::InvalidSignature));
 
+    // RPC failures must stay distinct from rejected certificate signatures.
+    {
+        use axum::http::StatusCode;
+        use axum::response::IntoResponse;
+        use key_server::sui_rpc_client::{build_grpc_client, RetryConfig, SuiRpcClient};
+        use std::sync::{Arc, RwLock};
+        use std::time::Duration;
+        use sui_rpc::proto::sui::rpc::v2::signature_verification_service_server::{
+            SignatureVerificationService, SignatureVerificationServiceServer,
+        };
+        use sui_rpc::proto::sui::rpc::v2::{VerifySignatureRequest, VerifySignatureResponse};
+        use tonic::{Response, Status};
+
+        #[derive(Clone)]
+        struct VerificationService {
+            reply: Arc<RwLock<Result<VerifySignatureResponse, Status>>>,
+        }
+
+        #[tonic::async_trait]
+        impl SignatureVerificationService for VerificationService {
+            async fn verify_signature(
+                &self,
+                request: tonic::Request<VerifySignatureRequest>,
+            ) -> Result<Response<VerifySignatureResponse>, Status> {
+                let request = request.into_inner();
+                assert_eq!(request.check_address_aliases, Some(true));
+                assert_eq!(request.message.unwrap().name(), "PersonalMessage");
+                self.reply.read().unwrap().clone().map(Response::new)
+            }
+        }
+
+        let reply = Arc::new(RwLock::new(Ok(VerifySignatureResponse::default()
+            .with_is_valid(true)
+            .with_address_aliases_checked(true))));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let service = VerificationService {
+            reply: reply.clone(),
+        };
+        let rpc_server = tokio::spawn(async move {
+            tonic::transport::Server::builder()
+                .add_service(SignatureVerificationServiceServer::new(service))
+                .serve_with_incoming(tokio_stream::wrappers::TcpListenerStream::new(listener))
+                .await
+                .unwrap();
+        });
+
+        let mut server = tc.server().clone();
+        server.sui_rpc_client = SuiRpcClient::new(
+            build_grpc_client(&format!("http://{addr}"), Duration::from_secs(5)).unwrap(),
+            RetryConfig {
+                max_retries: 1,
+                ..RetryConfig::default()
+            },
+            None,
+        );
+        let check = || {
+            server.check_signature(
+                &ptb,
+                &pk,
+                &vk,
+                &req_sig,
+                &cert,
+                package_id.to_hex_uncompressed(),
+                None,
+            )
+        };
+        assert!(check().await.is_ok());
+
+        *reply.write().unwrap() = Ok(VerifySignatureResponse::default()
+            .with_is_valid(false)
+            .with_address_aliases_checked(true));
+        let invalid = check().await.unwrap_err();
+        assert_eq!(invalid, InternalError::InvalidSignature);
+        assert_eq!(invalid.into_response().status(), StatusCode::FORBIDDEN);
+
+        for response in [
+            Ok(VerifySignatureResponse::default().with_is_valid(true)),
+            Ok(VerifySignatureResponse::default()
+                .with_is_valid(true)
+                .with_address_aliases_checked(false)),
+            Ok(VerifySignatureResponse::default().with_address_aliases_checked(true)),
+            Err(Status::unavailable("node unavailable")),
+            Err(Status::deadline_exceeded("node timeout")),
+            Err(Status::unimplemented("verification unavailable")),
+        ] {
+            *reply.write().unwrap() = response;
+            let error = check().await.unwrap_err();
+            assert!(matches!(error, InternalError::Failure(_)), "{error:?}");
+            assert_eq!(
+                error.into_response().status(),
+                StatusCode::SERVICE_UNAVAILABLE
+            );
+        }
+        rpc_server.abort();
+    }
+
     // old cert should fail
     let (_, pk, vk) = elgamal::genkey(&mut thread_rng());
     let (cert, req_sig) = sign(&package_id, &ptb, &pk, &vk, &tc.users[0].keypair, 1, 1);
