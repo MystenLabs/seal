@@ -67,7 +67,7 @@ Refer to the [Seal Terms of Service](/TermsOfService.md).
 - **Decentralized gatekeeping using off-chain servers:** A Seal key server is a simple and lightweight service that validates access control on Sui and generates identity-based private keys for authorized users to decrypt encrypted data. There are two kinds of key servers:
 
   - **Independent:** A single operator runs a standalone server holding a master secret key. Different parties can operate their own independent key servers, allowing users to realize `t-out-of-n` threshold encryption across `n` total key servers, where `t` is the minimum number required for decryption. Seal does not require any specific key server, and applications or users can choose based on their trust assumptions or regulatory requirements.
-  - **Decentralized (committee mode):** A multi-party computation (MPC) committee splits the master secret across participants so no single party holds it alone. **Committee mode is currently only available on Testnet**.
+  - **Decentralized (committee mode):** A multi-party computation (MPC) committee splits the master secret across participants so no single party holds it alone. Committee mode is available on Testnet and Mainnet. See [verified decentralized key servers](/Pricing#verified-decentralized-key-servers).
 
 - **Seamless access:** Applications can interact with Seal key servers using software development kits (SDKs). The [TypeScript SDK](https://www.npmjs.com/package/@mysten/seal) is available through npm.
 
